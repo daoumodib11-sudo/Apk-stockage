@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Z-APK Manager</title>
+    <style>
+        :root {
+            --header-bg: #1b5e20;
+            --primary: #2e7d32;
+            --accent: #4caf50;
+            --bg: #121212;
+            --surface: #1e1e1e;
+            --border: #2c2c2c;
+            --text: #e0e0e0;
+            --text-muted: #9e9e9e;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        header {
+            background-color: var(--header-bg);
+            padding: 14px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+            z-index: 10;
+        }
+        .header-title {
+            font-size: 1.15rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .path-bar {
+            background-color: #181818;
+            padding: 8px 16px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+        }
+        .search-bar {
+            padding: 10px 16px;
+            background-color: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+        .search-bar input {
+            width: 100%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            outline: none;
+        }
+        .file-list {
+            flex: 1;
+            overflow-y: auto;
+            padding-bottom: 80px;
+        }
+        .file-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+        }
+        .file-item:active {
+            background-color: #2a2a2a;
+        }
+        .file-icon {
+            width: 40px;
+            height: 40px;
+            background-color: #2e7d32;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.75rem;
+            color: white;
+            margin-right: 14px;
+            flex-shrink: 0;
+        }
+        .file-details {
+            flex: 1;
+            min-width: 0;
+        }
+        .file-name {
+            font-size: 0.95rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 4px;
+        }
+        .file-meta {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+        .fab {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 56px;
+            height: 56px;
+            background-color: var(--accent);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            cursor: pointer;
+            z-index: 20;
+        }
+        #fileInput {
+            display: none;
+        }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 50;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-box {
+            background-color: var(--surface);
+            width: 100%;
+            max-width: 340px;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+        }
+        .modal-header {
+            padding: 14px 16px;
+            background-color: #252525;
+            font-weight: 500;
+            font-size: 0.95rem;
+            border-bottom: 1px solid var(--border);
+            word-break: break-all;
+        }
+        .modal-option {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.95rem;
+        }
+        .modal-option.danger {
+            color: #ef5350;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 50px 20px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        .toast {
+            position: fixed;
+            bottom: 85px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #323232;
+            color: white;
+            padding: 10px 18px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            display: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title">
+            <span>📁</span> Z-APK Manager
+        </div>
+        <span id="itemCount" style="font-size: 0.85rem; opacity: 0.9;">0 fichiers</span>
+    </header>
+
+    <div class="path-bar">
+        <span>/storage/emulated/0/Download/APKs</span>
+        <span>Stockage: Illimité (IndexedDB)</span>
+    </div>
+
+    <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Rechercher un fichier APK...">
+    </div>
+
+    <div id="fileList" class="file-list"></div>
+
+    <label for="fileInput" class="fab">+</label>
+    <input type="file" id="fileInput" accept=".apk">
+
+    <div id="actionModal" class="modal-overlay">
+        <div class="modal-box">
+            <div id="modalTitle" class="modal-header">Fichier</div>
+            <div id="btnInstall" class="modal-option">
+                <span>📲</span> <strong>Installer</strong>
+            </div>
+            <div id="btnInfo" class="modal-option">
+                <span>ℹ️</span> Informations
+            </div>
+            <div id="btnDelete" class="modal-option danger">
+                <span>🗑️</span> Supprimer
+            </div>
+            <div id="btnCancel" class="modal-option" style="justify-content: center; color: var(--text-muted);">
+                Annuler
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const DB_NAME = 'ZApkManagerDB';
+        const STORE_NAME = 'apks';
+        let db;
+        let currentApks = [];
+        let selectedApk = null;
+
+        const fileList = document.getElementById('fileList');
+        const fileInput = document.getElementById('fileInput');
+        const searchInput = document.getElementById('searchInput');
+        const itemCount = document.getElementById('itemCount');
+        const actionModal = document.getElementById('actionModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const toast = document.getElementById('toast');
+
+        const request = indexedDB.open(DB_NAME, 1);
+        request.onupgradeneeded = (e) => {
+            db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+                db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+            }
+        };
+        request.onsuccess = (e) => {
+            db = e.target.result;
+            loadApks();
+        };
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 3000);
+        }
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            showToast("Importation de " + file.name + "...");
+
+            const transaction = db.transaction([STORE_NAME], 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const apkRecord = {
+                name: file.name,
+                size: file.size,
+                date: new Date().toLocaleDateString('fr-FR'),
+                blob: file
+            };
+            store.add(apkRecord);
+            transaction.oncomplete = () => {
+                showToast("✅ APK importée avec succès !");
+                fileInput.value = '';
+                loadApks();
+            };
+            transaction.onerror = () => {
+                showToast("❌ Erreur lors de l'importation");
+            };
+        });
+
+        function loadApks() {
+            const transaction = db.transaction([STORE_NAME], 'readonly');
+            const store = transaction.objectStore(STORE_NAME);
+            const getAll = store.getAll();
+
+            getAll.onsuccess = () => {
+                currentApks = getAll.result;
+                renderList(currentApks);
+            };
+        }
+
+        function formatSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'Ko', 'Mo', 'Go'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function renderList(list) {
+            fileList.innerHTML = '';
+            itemCount.textContent = `${list.length} fichier${list.length > 1 ? 's' : ''}`;
+
+            if (list.length === 0) {
+                fileList.innerHTML = `<div class="empty-state">Aucun fichier APK.<br>Appuie sur <strong>+</strong> pour en ajouter.</div>`;
+                return;
+            }
+
+            list.forEach(apk => {
+                const item = document.createElement('div');
+                item.className = 'file-item';
+                item.innerHTML = `
+                    <div class="file-icon">APK</div>
+                    <div class="file-details">
+                        <div class="file-name">${apk.name}</div>
+                        <div class="file-meta">${formatSize(apk.size)} • ${apk.date}</div>
+                    </div>
+                `;
+                item.addEventListener('click', () => openMenu(apk));
+                fileList.appendChild(item);
+            });
+        }
+
+        searchInput.addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = currentApks.filter(apk => apk.name.toLowerCase().includes(term));
+            renderList(filtered);
+        });
+
+        function openMenu(apk) {
+            selectedApk = apk;
+            modalTitle.textContent = apk.name;
+            actionModal.style.display = 'flex';
+        }
+
+        function closeMenu() {
+            actionModal.style.display = 'none';
+            selectedApk = null;
+        }
+
+        document.getElementById('btnInstall').addEventListener('click', () => {
+            if (!selectedApk) return;
+            const url = URL.createObjectURL(selectedApk.blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = selectedApk.name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("Lancement de l'installation...");
+            closeMenu();
+        });
+
+        document.getElementById('btnInfo').addEventListener('click', () => {
+            if (!selectedApk) return;
+            alert(`Nom : ${selectedApk.name}\nTaille : ${formatSize(selectedApk.size)}\nAjouté le : ${selectedApk.date}`);
+            closeMenu();
+        });
+
+        document.getElementById('btnDelete').addEventListener('click', () => {
+            if (!selectedApk) return;
+            const transaction = db.transaction([STORE_NAME], 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            store.delete(selectedApk.id);
+            transaction.oncomplete = () => {
+                showToast("🗑️ Fichier supprimé");
+                closeMenu();
+                loadApks();
+            };
+        });
+
+        document.getElementById('btnCancel').addEventListener('click', closeMenu);
+        actionModal.addEventListener('click', (e) => {
+            if (e.target === actionModal) closeMenu();
+        });
+    </script>
+</body>
+</html>
